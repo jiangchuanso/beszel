@@ -16,7 +16,6 @@ type memoryMetrics struct {
 }
 
 var memoryVirtualMemory = mem.VirtualMemory
-var memorySwapMemory = mem.SwapMemory
 var memoryGOOS = runtime.GOOS
 
 // hostSwap returns total and free swap bytes. gopsutil's VirtualMemory only

@@ -21,7 +21,6 @@ import (
 
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/host"
-	"github.com/shirou/gopsutil/v4/load"
 	"github.com/shirou/gopsutil/v4/mem"
 )
 
@@ -82,7 +81,7 @@ func (a *Agent) refreshSystemDetails() {
 	}
 
 	// cpu model
-	if info, err := cpu.Info(); err == nil && len(info) > 0 {
+	if info, err := cpuInfo(); err == nil && len(info) > 0 {
 		a.systemDetails.CpuModel = info[0].ModelName
 		a.systemDetails.Sockets = cpuSockets(info)
 	}
@@ -93,10 +92,10 @@ func (a *Agent) refreshSystemDetails() {
 		a.systemDetails.CpuModel = getCpuModelFromCpuinfo()
 	}
 	// cores / threads
-	cores, _ := cpu.Counts(false)
+	cores, _ := cpuCounts(false)
 	threads := hostInfo.NCPU
 	if threads == 0 {
-		threads, _ = cpu.Counts(true)
+		threads, _ = cpuCounts(true)
 	}
 	// Container cpusets describe assigned logical CPUs; Docker may report a stale count.
 	if count := containerCpuCount(a.forceUseCgroup); count > 0 {
@@ -193,7 +192,7 @@ func (a *Agent) getSystemStats(cacheTimeMs uint16) system.Stats {
 	}
 
 	// load average
-	if avgstat, err := load.Avg(); err == nil {
+	if avgstat, err := loadAvg(); err == nil {
 		systemStats.LoadAvg[0] = utils.TwoDecimals(avgstat.Load1)
 		systemStats.LoadAvg[1] = utils.TwoDecimals(avgstat.Load5)
 		systemStats.LoadAvg[2] = utils.TwoDecimals(avgstat.Load15)

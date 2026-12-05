@@ -35,6 +35,22 @@ Beszel consists of two main components: the **hub** and the **agent**.
 
 The [quick start guide](https://beszel.dev/guide/getting-started) and other documentation is available on our website, [beszel.dev](https://beszel.dev). You'll be up and running in a few minutes.
 
+## Legacy platforms (fork builds)
+
+Alongside the upstream assets, this fork publishes extra agent builds:
+
+| Asset | Platforms |
+| --- | --- |
+| `beszel-agent_windows_386_win2003.zip` | Windows Server 2003 / 2008 (32-bit) |
+| `beszel-agent_windows_amd64_win2003.zip` | Windows Server 2003 / 2008 (64-bit) |
+| `beszel-agent_windows_amd64_win2012.zip` | Windows Server 2008 R2 / 2012 / 2012 R2 (64-bit) |
+| `beszel-agent-linux-amd64-el8.tar.gz` | CentOS 8 / RHEL 8 x86-64 (glibc 2.28) |
+| `beszel-agent-linux-arm64-el8.tar.gz` | CentOS 8 / RHEL 8 aarch64 (glibc 2.28) |
+
+The legacy Windows binaries are built with patched Go toolchains (PE 5.1 / PE 6.0) and the `legacywinxp` and `no_self_update` tags. Probes that call Windows 7+ APIs are replaced with registry and `GlobalMemoryStatusEx` equivalents, and self-update is disabled so the agent cannot be replaced by an incompatible upstream binary. Windows Server 2016/2019 and newer are covered by the standard `beszel-agent_windows_amd64` asset. On Server 2003/2008, load averages are reported as zero and LHM sensors may be unavailable; the other core metrics work normally.
+
+The EL8 binaries are statically linked (`CGO_ENABLED=0`) and have no GLIBC dependency; CI verifies this before publishing. They are equivalent to the standard static Linux builds but named explicitly for CentOS 8 deployments.
+
 ## Screenshots
 
 ![Dashboard](https://beszel.dev/image/dashboard.png)

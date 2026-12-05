@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/host"
 )
 
@@ -47,7 +46,7 @@ func generateFingerprint(hostname, cpuModel string) string {
 			hostname, _ = os.Hostname()
 		}
 		if cpuModel == "" {
-			if info, err := cpu.Info(); err == nil && len(info) > 0 {
+			if info, err := cpuInfo(); err == nil && len(info) > 0 {
 				cpuModel = info[0].ModelName
 			}
 			if cpuModel == "" {

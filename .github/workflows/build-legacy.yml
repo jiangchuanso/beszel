@@ -1,0 +1,210 @@
+# Fork-only artifact matrix. Kept in its own workflow so upstream changes to
+# release.yml do not conflict with the legacy-platform builds.
+name: Build legacy Windows and CentOS 8 agent artifacts
+
+on:
+  # The main release workflow creates a draft release; attach to it once done.
+  workflow_run:
+    workflows: ["Make release and binaries"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-legacy-windows:
+    name: Legacy Windows (${{ matrix.label }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    env:
+      GOTOOLCHAIN: local
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # PE 5.1: Windows Server 2003 / 2008 (32-bit and 64-bit).
+          - label: win2003-386
+            toolchain: go-legacy-winxp
+            toolchain_tag: v1.27.4
+            toolchain_asset: go-legacy-winxp-1.27.4.linux_amd64.tar.gz
+            goarch: "386"
+            min_os: win2003
+          - label: win2003-amd64
+            toolchain: go-legacy-winxp
+            toolchain_tag: v1.27.4
+            toolchain_asset: go-legacy-winxp-1.27.4.linux_amd64.tar.gz
+            goarch: amd64
+            min_os: win2003
+          # PE 6.0: Windows Server 2008 R2 / 2012 / 2012 R2.
+          - label: win2012-amd64
+            toolchain: go-win7
+            toolchain_tag: patched-1.27.4
+            toolchain_asset: go-for-win7-linux-amd64.zip
+            goarch: amd64
+            min_os: win2012
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      # Patched Go only relaxes the PE/OS version check; it still runs on the
+      # Linux runner. The legacywinxp tag replaces the gopsutil probes that
+      # call Win7+ APIs and would otherwise panic the agent on old systems.
+      - name: Install patched Go toolchain
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/legacy-go"
+          mkdir -p "$root"
+          if [ "${{ matrix.toolchain }}" = "go-legacy-winxp" ]; then
+            url="https://github.com/Quad4-Software/go-legacy-winxp/releases/download/${{ matrix.toolchain_tag }}/${{ matrix.toolchain_asset }}"
+            curl -fsSL --retry 3 "$url" -o "$root/toolchain.tar.gz"
+            tar -xzf "$root/toolchain.tar.gz" -C "$root"
+          else
+            url="https://github.com/XTLS/go-win7/releases/download/${{ matrix.toolchain_tag }}/${{ matrix.toolchain_asset }}"
+            curl -fsSL --retry 3 "$url" -o "$root/toolchain.zip"
+            unzip -q "$root/toolchain.zip" -d "$root"
+          fi
+          go_bin="$(find "$root" -type f -path '*/bin/go' -perm -u+x | head -n 1)"
+          if [ -z "$go_bin" ]; then
+            echo "patched Go toolchain not found" >&2
+            exit 1
+          fi
+          goroot="$(cd "$(dirname "$go_bin")/.." && pwd)"
+          echo "GOROOT=$goroot" >> "$GITHUB_ENV"
+          echo "$goroot/bin" >> "$GITHUB_PATH"
+
+      - name: Show toolchain version
+        run: go version
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "9.0.x"
+
+      # The Windows agent embeds smartctl.exe and the .NET 4.8 LHM helper, so
+      # both must exist before the patched toolchain compiles the binary.
+      - name: Prepare embedded Windows assets
+        run: |
+          set -euo pipefail
+          go generate -run fetchsmartctl ./agent
+          dotnet build -c Release ./agent/lhm/beszel_lhm.csproj
+
+      - name: Build agent
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          tags="no_self_update"
+          if [ "${{ matrix.min_os }}" = "win2003" ]; then
+            tags="legacywinxp no_self_update"
+          fi
+          CGO_ENABLED=0 GOOS=windows GOARCH=${{ matrix.goarch }} \
+            go build -trimpath -tags "$tags" -ldflags "-s -w" \
+              -o dist/beszel-agent.exe ./internal/cmd/agent
+          zip -j "dist/beszel-agent_windows_${{ matrix.goarch }}_${{ matrix.min_os }}.zip" \
+            dist/beszel-agent.exe LICENSE readme.md
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-windows-${{ matrix.label }}
+          path: dist/*.zip
+          if-no-files-found: error
+
+  build-el8:
+    name: CentOS 8 (${{ matrix.arch }})
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.3"
+
+      - name: Build static agent
+        env:
+          CGO_ENABLED: "0"
+          GOOS: linux
+          GOARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w" -o dist/beszel-agent ./internal/cmd/agent
+
+      # CentOS 8 ships glibc 2.28. A static Go binary has no GLIBC dependency
+      # at all, so both fail loudly here if a future change breaks that.
+      - name: Verify CentOS 8 compatibility
+        run: |
+          set -euo pipefail
+          file dist/beszel-agent
+          if readelf -d dist/beszel-agent 2>/dev/null | grep -q NEEDED; then
+            echo "EL8 agent must be statically linked" >&2
+            exit 1
+          fi
+          max="$(objdump -T dist/beszel-agent 2>/dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sort -V | tail -n 1 || true)"
+          echo "highest GLIBC symbol: ${max:-none}"
+          if [ -n "$max" ]; then
+            version="${max#GLIBC_}"
+            if [ "$(printf '%s\n2.28\n' "$version" | sort -V | head -n 1)" != "$version" ]; then
+              echo "EL8 agent requires $max, newer than glibc 2.28" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          cp LICENSE readme.md dist/
+          tar -czf "dist/beszel-agent-linux-${{ matrix.arch }}-el8.tar.gz" \
+            -C dist beszel-agent LICENSE readme.md
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: el8-linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  attach-assets:
+    name: Attach extra assets to release
+    needs: [build-legacy-windows, build-el8]
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          count=0
+          for asset in assets/*/*.zip assets/*/*.tar.gz; do
+            [ -f "$asset" ] || continue
+            gh release upload "$TAG" "$asset" --clobber
+            count=$((count + 1))
+          done
+          echo "attached $count extra assets to $TAG"
