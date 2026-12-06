@@ -198,13 +198,14 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
           count=0
           for asset in assets/*/*.zip assets/*/*.tar.gz; do
             [ -f "$asset" ] || continue
-            gh release upload "$TAG" "$asset" --clobber
+            gh release upload "$TAG" "$asset" --clobber --repo "$GH_REPO"
             count=$((count + 1))
           done
           echo "attached $count extra assets to $TAG"
