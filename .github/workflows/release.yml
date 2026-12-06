@@ -26,6 +26,12 @@ jobs:
       - name: Build site
         run: bun run --cwd ./internal/site build
 
+      # `lingui extract --overwrite` rewrites stale .po catalogs in the repo,
+      # which makes goreleaser abort on a dirty tree. The compiled catalogs are
+      # already produced by the build above, so restore the source files.
+      - name: Restore locale catalogs
+        run: git checkout -- internal/site/src/locales
+
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
