@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Add an OS column to the systems table, with icons for common Linux distros (#2438)
+
+- Prefer hybrid post-quantum SSH key exchange (mlkem768x25519-sha256) between hub and agent, with curve25519-sha256 kept as the fallback for older versions (#3055)
+
 - Fix missing battery stats on macOS when a charger reports an invalid serial number (#3017)
 
 - Skip unreadable dnf repositories when listing package updates (#3014)
@@ -46,9 +50,13 @@
 
 - Show chart legends without hovering (#2424)
 
-- Add a Sync hover option to the system page view menu that shows the same point in time on all charts, as a crosshair only or with tooltips (#2798)
+- Add a Sync charts option to the system page view menu that shows the same point in time on all charts, as a line only or with tooltips (#2798)
+
+- Add a setting to fix the CPU chart Y-axis at 0–100% (#1885)
 
 - Use the same filter, sorting and column settings across tables (#2901)
+
+- Use consistent icon buttons and tooltips across the web UI, and keep text selected in container logs and details when the view updates (#2569)
 
 - Sandbox the hub systemd unit and tighten the agent unit (#2887)
 
