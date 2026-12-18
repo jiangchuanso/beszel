@@ -289,6 +289,22 @@ func TestAverageSystemStatsSlice_Temperatures(t *testing.T) {
 	assert.Equal(t, 80.0, result.Temperatures["gpu"])
 }
 
+// Tests that a sensor missing from some records is averaged over the records
+// that reported it, not as zero in the others.
+func TestAverageSystemStatsSlice_TemperatureSensorInSomeRecords(t *testing.T) {
+	input := []system.Stats{
+		{Temperatures: map[string]float64{"cpu": 60.0, "gpu": 70.0}},
+		{Temperatures: map[string]float64{"cpu": 80.0}},
+		{Temperatures: map[string]float64{"cpu": 70.0, "gpu": 90.0}},
+	}
+
+	result := records.AverageSystemStatsSlice(input)
+
+	require.NotNil(t, result.Temperatures)
+	assert.Equal(t, 70.0, result.Temperatures["cpu"])
+	assert.Equal(t, 80.0, result.Temperatures["gpu"])
+}
+
 // Tests that fan speeds are averaged and records without fan data are excluded.
 func TestAverageSystemStatsSlice_Fans(t *testing.T) {
 	input := []system.Stats{
@@ -309,6 +325,22 @@ func TestAverageSystemStatsSlice_Fans(t *testing.T) {
 	require.NotNil(t, result.Fans)
 	assert.Equal(t, uint16(55_000), result.Fans["cpu"])
 	assert.Equal(t, uint16(1_500), result.Fans["case"])
+}
+
+// Tests that a fan missing from some records is averaged over the records
+// that reported it, not as zero in the others.
+func TestAverageSystemStatsSlice_FanInSomeRecords(t *testing.T) {
+	input := []system.Stats{
+		{Fans: map[string]uint16{"cpu": 1_000, "case": 800}},
+		{Fans: map[string]uint16{"cpu": 2_000}},
+		{Fans: map[string]uint16{"cpu": 3_000, "case": 1_200}},
+	}
+
+	result := records.AverageSystemStatsSlice(input)
+
+	require.NotNil(t, result.Fans)
+	assert.Equal(t, uint16(2_000), result.Fans["cpu"])
+	assert.Equal(t, uint16(1_000), result.Fans["case"])
 }
 
 func TestAverageSystemStatsSlice_TcpConnections(t *testing.T) {
@@ -351,6 +383,21 @@ func TestAverageSystemStatsSlice_NetworkInterfaces(t *testing.T) {
 	// [0] and [1] are averaged, [2] and [3] are max
 	assert.Equal(t, [4]uint64{150, 300, 300, 500}, result.NetworkInterfaces["eth0"])
 	assert.Equal(t, [4]uint64{100, 110, 170, 180}, result.NetworkInterfaces["eth1"])
+}
+
+func TestAverageSystemStatsSlice_NetworkInterfaceErrors(t *testing.T) {
+	input := []system.Stats{
+		{NetworkInterfaceErrors: map[string][4]uint64{"eth0": {0, 1, 0, 2}}},
+		{}, // older agents don't send error counts
+		{NetworkInterfaceErrors: map[string][4]uint64{"eth0": {0, 0, 3, 1}, "eth1": {5, 0, 0, 0}}},
+	}
+
+	result := records.AverageSystemStatsSlice(input)
+
+	// event counts are summed, not averaged
+	assert.Equal(t, map[string][4]uint64{"eth0": {0, 1, 3, 3}, "eth1": {5, 0, 0, 0}}, result.NetworkInterfaceErrors)
+	assert.Equal(t, [4]uint64{0, 1, 0, 2}, input[0].NetworkInterfaceErrors["eth0"], "input should not be modified")
+	assert.Nil(t, records.AverageSystemStatsSlice([]system.Stats{{}, {}}).NetworkInterfaceErrors)
 }
 
 func TestAverageSystemStatsSlice_ExtraFs(t *testing.T) {

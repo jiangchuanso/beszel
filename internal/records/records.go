@@ -293,9 +293,10 @@ func AverageSystemStatsSlice(records []system.Stats) system.Stats {
 	var cpuCoresSums []uint64
 	// accumulate cpu breakdown [user, system, iowait, steal, idle]
 	var cpuBreakdownSums []float64
-	tempCount := float64(0)
+	// per-sensor sample counts, so a sensor missing from some samples is not averaged as zero
+	tempCounts := make(map[string]float64)
 	var fanSums map[string]uint64
-	fanCount := uint64(0)
+	fanCounts := make(map[string]uint64)
 	zfsPoolCounts := make(map[string]uint64)
 	zfsCapacityCounts := make(map[string]uint64)
 	// uint32 could overflow when summing many records
@@ -397,14 +398,26 @@ func AverageSystemStatsSlice(records []system.Stats) system.Stats {
 			}
 		}
 
+		// Sum network interface errors and discards. These are event counts, so they are not averaged.
+		if len(stats.NetworkInterfaceErrors) > 0 && sum.NetworkInterfaceErrors == nil {
+			sum.NetworkInterfaceErrors = make(map[string][4]uint64, len(stats.NetworkInterfaceErrors))
+		}
+		for key, value := range stats.NetworkInterfaceErrors {
+			counts := sum.NetworkInterfaceErrors[key]
+			for i := range counts {
+				counts[i] += value[i]
+			}
+			sum.NetworkInterfaceErrors[key] = counts
+		}
+
 		// Accumulate temperatures
 		if stats.Temperatures != nil {
 			if sum.Temperatures == nil {
 				sum.Temperatures = make(map[string]float64, len(stats.Temperatures))
 			}
-			tempCount++
 			for key, value := range stats.Temperatures {
 				sum.Temperatures[key] += value
+				tempCounts[key]++
 			}
 		}
 
@@ -413,9 +426,9 @@ func AverageSystemStatsSlice(records []system.Stats) system.Stats {
 			if fanSums == nil {
 				fanSums = make(map[string]uint64, len(stats.Fans))
 			}
-			fanCount++
 			for key, value := range stats.Fans {
 				fanSums[key] += uint64(value)
+				fanCounts[key]++
 			}
 		}
 
@@ -573,17 +586,15 @@ func AverageSystemStatsSlice(records []system.Stats) system.Stats {
 	}
 
 	// Average temperatures
-	if sum.Temperatures != nil && tempCount > 0 {
-		for key := range sum.Temperatures {
-			sum.Temperatures[key] = twoDecimals(sum.Temperatures[key] / tempCount)
-		}
+	for key := range sum.Temperatures {
+		sum.Temperatures[key] = twoDecimals(sum.Temperatures[key] / tempCounts[key])
 	}
 
 	// Average fan speeds
-	if fanSums != nil && fanCount > 0 {
+	if fanSums != nil {
 		sum.Fans = make(map[string]uint16, len(fanSums))
 		for key, value := range fanSums {
-			sum.Fans[key] = uint16(value / fanCount)
+			sum.Fans[key] = uint16(value / fanCounts[key])
 		}
 	}
 

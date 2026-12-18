@@ -1,6 +1,12 @@
 ## Unreleased
 
-- Add a TCP connections chart (established, time wait, total) on Linux (#2796)
+- Fix temperature and fan averages in longer chart ranges reading too low when a sensor is missing from some records (#3005)
+
+- Limit long chart tooltips to 10 visible items and scroll the rest with the mouse wheel (#2439)
+
+- Add a network errors and discards chart, with a breakdown per interface (#2436)
+
+- Add a TCP connections chart (established, time wait) on Linux (#2796)
 
 - Add an OS column to the systems table, with icons for common Linux distros (#2438)
 
@@ -9,6 +15,8 @@
 - Fix missing battery stats on macOS when a charger reports an invalid serial number (#3017)
 
 - Skip unreadable dnf repositories when listing package updates (#3014)
+
+- Fix container logs and info being accessible by ID for containers hidden with `EXCLUDE_CONTAINERS` (#3063)
 
 - Prevent offscreen area and line charts from redrawing as new samples arrive (#2910)
 
@@ -47,6 +55,8 @@
 - Add the Wi-Fi profile name on Windows (#2563, #2859)
 
 - Add Wi-Fi collection for OpenWrt access point interfaces (#2507)
+
+- Add agent installation and updates on Keenetic routers running Entware (#2413)
 
 - Show the number of active alerts on the favicon (#2779)
 
