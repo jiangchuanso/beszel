@@ -16,8 +16,6 @@
 
 - Detect OpenBSD as its own operating system instead of Linux (#2964)
 
-- Add a TCP connections chart (established, time wait, total) on Linux (#2796)
-
 - Show the schedule, last run, next run and last result of monitored systemd timers (#3073)
 
 - Add a Swap usage column to the systems overview (#2140)
@@ -54,7 +52,7 @@
 
 - Fix temperature and fan averages in longer chart ranges reading too low when a sensor is missing from some records (#3005)
 
-- Limit long chart tooltips to 10 visible items and scroll the rest with the mouse wheel (#2439)
+- Limit long chart tooltips to 15 visible items and scroll the rest with the mouse wheel (#2439)
 
 - Add a network errors and discards chart, with a breakdown per interface (#2436)
 
