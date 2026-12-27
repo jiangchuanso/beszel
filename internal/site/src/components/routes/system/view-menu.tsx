@@ -56,6 +56,16 @@ function setCpuFixed(cpuFixed: boolean) {
 	queueUserSettings({ cpuFixed })
 }
 
+function setSwapChart(swapChart: UserSettings["swapChart"]) {
+	$userSettings.setKey("swapChart", swapChart)
+	queueUserSettings({ swapChart })
+}
+
+function setUsageChartUnit(usageChartUnit: UserSettings["usageChartUnit"]) {
+	$userSettings.setKey("usageChartUnit", usageChartUnit)
+	queueUserSettings({ usageChartUnit })
+}
+
 function setContainerColors(containerColors: UserSettings["containerColors"]) {
 	$userSettings.setKey("containerColors", containerColors)
 	queueUserSettings({ containerColors })
@@ -77,7 +87,9 @@ export function ViewMenu({
 	setChartSync: (mode: ChartSync) => void
 }) {
 	const { t } = useLingui()
-	const { cpuFixed, containerColors } = useStore($userSettings, { keys: ["cpuFixed", "containerColors"] })
+	const { cpuFixed, containerColors, swapChart, usageChartUnit } = useStore($userSettings, {
+		keys: ["cpuFixed", "containerColors", "swapChart", "usageChartUnit"],
+	})
 
 	return (
 		<DropdownMenu>
@@ -117,6 +129,15 @@ export function ViewMenu({
 					]}
 				/>
 				<ViewOption
+					label={<Trans>Memory and disk usage</Trans>}
+					value={usageChartUnit ?? "bytes"}
+					onChange={setUsageChartUnit}
+					options={[
+						{ value: "bytes", label: <Trans context="Usage chart option: absolute sizes">Size</Trans> },
+						{ value: "percent", label: <Trans context="Usage chart option: percent of total">Percent</Trans> },
+					]}
+				/>
+				<ViewOption
 					label={<Trans>Container colors</Trans>}
 					value={containerColors ?? "usage"}
 					onChange={setContainerColors}
@@ -129,7 +150,16 @@ export function ViewMenu({
 					]}
 				/>
 				<ViewOption
-					label={<Trans>Sync charts</Trans>}
+					label={<Trans>Swap chart</Trans>}
+					value={swapChart ?? "used"}
+					onChange={setSwapChart}
+					options={[
+						{ value: "used", label: <Trans context="Swap chart option: only when swap was used">When used</Trans> },
+						{ value: "always", label: <Trans context="Swap chart option: whenever swap is configured">Always</Trans> },
+					]}
+				/>
+				<ViewOption
+					label={<Trans>Mouseover sync</Trans>}
 					value={chartSync}
 					onChange={setChartSync}
 					options={[

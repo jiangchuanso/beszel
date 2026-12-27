@@ -1,6 +1,32 @@
 ## Unreleased
 
+- Move the load average and temperature charts above the root disk usage chart in the default system view
+
+- Show the redirect target and how to fix it when a proxy redirects the agent's WebSocket connection (#2078)
+
+- Add a disk I/O chart and Disk Read / Disk Write table columns for containers (#2130)
+
+- Fix the Windows agent not falling back to the default sensors when LibreHardwareMonitor finds none (#3090)
+
+- Fix missing Windows temperatures after a temp cleaner deletes part of the LibreHardwareMonitor helper (#3089)
+
+- Fix the Windows install script failing, and the upgrade script leaving the old version in place, when the Microsoft Store source of WinGet has an error (#3094)
+
+- Add an option to show memory, swap, disk and inode usage charts as a percentage (#3085)
+
+- Detect OpenBSD as its own operating system instead of Linux (#2964)
+
+- Add a TCP connections chart (established, time wait, total) on Linux (#2796)
+
+- Show the schedule, last run, next run and last result of monitored systemd timers (#3073)
+
+- Add a Swap usage column to the systems overview (#2140)
+
 - Add tags for systems (#87)
+
+- Make URLs in container and systemd logs clickable (#2949)
+
+- Remember the Average / Max 1 min choice on charts (#2671)
 
 - Keep the connection, pause state and active alerts when editing a system without changing its host or port
 
@@ -13,6 +39,8 @@
 - Add hub builds for FreeBSD arm64 and OpenBSD (#2613)
 
 - Add alert for system reboots (#2029)
+
+- Add alert for pending package updates, for normal updates, security updates or both (#2698)
 
 - Show legends on all charts
 
@@ -32,6 +60,8 @@
 
 - Add a TCP connections chart (established, time wait) on Linux (#2796)
 
+- Add a swap I/O chart on Linux, show the swap chart if swap was used at any point in the chart range, and add a view option to always show it (#2015)
+
 - Add an OS column to the systems table, with icons for common Linux distros (#2438)
 
 - Prefer hybrid post-quantum SSH key exchange (mlkem768x25519-sha256) between hub and agent, with curve25519-sha256 kept as the fallback for older versions (#3055)
@@ -43,6 +73,8 @@
 - Skip unreadable dnf repositories when listing package updates (#3014)
 
 - Fix container logs and info being accessible by ID for containers hidden with `EXCLUDE_CONTAINERS` (#3063)
+
+- Detect image updates for public registries that require anonymous bearer tokens, such as Forgejo and Codeberg (#3064)
 
 - Prevent offscreen area and line charts from redrawing as new samples arrive (#2910)
 
@@ -58,6 +90,8 @@
 
 - Show update counts for offline and paused systems (#2601)
 
+- Fix package update counts disappearing when a system is paused (#3092)
+
 - Add optional names to network monitors, with a Name column and grouping by name in the monitors table (#2664)
 
 - Add Proxmox VE guest monitoring, with charts for running VMs and LXC containers and a guests table, enabled with `PROXMOX_TOKEN`
@@ -72,7 +106,7 @@
 
 - Add an IP version setting to network monitors (#2742)
 
-- Add filtering and grouping of containers by Docker stack or Compose project (#2826)
+- Add filtering and grouping of containers by Docker stack or Compose project (#2826, #3097)
 
 - Add the last btrfs scrub to storage pools, with progress while a scrub is running (#2986)
 
