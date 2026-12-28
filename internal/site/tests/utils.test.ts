@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from "bun:test"
+import { afterAll, describe, expect, mock, test } from "bun:test"
 
 mock.module("@lingui/core/macro", () => ({
 	t: (strings: any) => (typeof strings === "string" ? strings : strings?.[0] ?? ""),
@@ -6,9 +6,15 @@ mock.module("@lingui/core/macro", () => ({
 }))
 
 const { i18n } = await import("@lingui/core")
-const { debounceByKey, formatCompactCount, formatMicroseconds, supportsMonitorOptions } = await import(
-	"../src/lib/utils"
-)
+const {
+	debounceByKey,
+	formatCompactCount,
+	formatMicroseconds,
+	formatRelativeTime,
+	formatTimeUnit,
+	secondsToUptimeString,
+	supportsMonitorOptions,
+} = await import("../src/lib/utils")
 
 describe("formatCompactCount", () => {
 	test("rounds to the nearest value instead of up", () => {
@@ -22,6 +28,45 @@ describe("formatCompactCount", () => {
 			expect(formatCompactCount(10_020_000)).toBe("10M")
 			expect(formatCompactCount(1_234_567_890)).toBe("1.2B")
 			expect(formatCompactCount(Number.NaN)).toBe("-")
+		} finally {
+			if (previousLocale) {
+				i18n.loadAndActivate({ locale: previousLocale, messages: {} })
+			}
+		}
+	})
+})
+
+describe("time formatting locale", () => {
+	const previousLocale = i18n.locale
+	afterAll(() => {
+		if (previousLocale) {
+			i18n.loadAndActivate({ locale: previousLocale, messages: {} })
+		}
+	})
+
+	test("uses Traditional Chinese for zh and Simplified for zh-CN", () => {
+		i18n.loadAndActivate({ locale: "zh", messages: {} })
+		expect(formatTimeUnit(1, "hour")).toContain("小時")
+		expect(formatRelativeTime(7200)).toContain("小時")
+		i18n.loadAndActivate({ locale: "zh-CN", messages: {} })
+		expect(formatTimeUnit(1, "hour")).toContain("小时")
+		expect(formatRelativeTime(7200)).toContain("小时")
+	})
+})
+
+describe("secondsToUptimeString", () => {
+	test("rounds down to whole minutes, hours or days", () => {
+		const previousLocale = i18n.locale
+		i18n.loadAndActivate({ locale: "en", messages: {} })
+		try {
+			expect(secondsToUptimeString(59)).toBe("0 minutes")
+			expect(secondsToUptimeString(119)).toBe("1 minute")
+			expect(secondsToUptimeString(3600)).toBe("1 hour")
+			expect(secondsToUptimeString(359_999)).toBe("99 hours")
+			expect(secondsToUptimeString(360_000)).toBe("4 days")
+			expect(secondsToUptimeString(1234 * 86_400)).toBe("1,234 days")
+			i18n.loadAndActivate({ locale: "ru", messages: {} })
+			expect(secondsToUptimeString(7200)).toBe("2 часа")
 		} finally {
 			if (previousLocale) {
 				i18n.loadAndActivate({ locale: previousLocale, messages: {} })
